@@ -30,28 +30,79 @@ async function readFile(day, number, callback = () => { }, delimiter, trim = fal
         });
 }
 
-Object.defineProperty(Array.prototype, "unique", {
-    enumerable: false,
-    value: function (deep = false)
+
+
+//array prototype extensions
+[
     {
-        if (!deep) return [...new Set(this)];
-        return [...new Set(this.map(x => JSON.stringify(x)))].map(x => JSON.parse(x));
-    }
-});
-Object.defineProperty(Array.prototype, "first", {
-    enumerable: false,
-    value: function ()
+        name: "rotate", func: function (quarterTurnsClockwise)
+        {
+            const rotate90 = array =>
+            {
+                const rowCount = array.length;
+                const colCount = Math.max(
+                    0,
+                    ...array.map(row => Array.isArray(row) ? row.length : 0)
+                );
+
+                return Array.from({ length: colCount }, (_, col) =>
+                    Array.from({ length: rowCount }, (_, row) =>
+                        Array.isArray(array[row])
+                            ? array[row][col]
+                            : undefined
+                    ).reverse()
+                );
+            };
+            let newArray = this;
+            for (let i = 0; i < quarterTurnsClockwise; i++)
+            {
+                newArray = rotate90(newArray);
+            }
+            return newArray;
+        },
+    },
     {
-        return this[0];
-    }
-});
-Object.defineProperty(Array.prototype, "last", {
-    enumerable: false,
-    value: function ()
+        name: "mirror", func: function (method)
+        {
+            const horizontal = array =>
+                array.map(row => [...row].reverse());
+
+            const vertical = array =>
+                [...array].reverse().map(row => [...row]);
+
+            return {
+                horizontal,
+                vertical,
+                horizontalVertical: array => horizontal(vertical(array)),
+                verticalHorizontal: array => vertical(horizontal(array)),
+                none: array => array,
+            }[method](this);
+        }
+    },
+
     {
-        return this[this.length - 1];
+        name: "unique", func: function (deep = false)
+        {
+            if (!deep) return [...new Set(this)];
+            return [...new Set(this.map(x => JSON.stringify(x)))].map(x => JSON.parse(x));
+        }
+
+    },
+    {
+        name: "first", func: function () { return this[0]; }
+    },
+    {
+        name: "last", func: function () { return this[this.length - 1]; }
     }
-});
+]
+    .forEach(({ name, func }) =>
+    {
+        Object.defineProperty(Array.prototype, name, {
+            enumerable: false,
+            value: func
+        });
+    });
+
 
 function printTimeRemaining(startingPointTimestamp, currentPoint, totalPoint, numIntervals = 20)
 {

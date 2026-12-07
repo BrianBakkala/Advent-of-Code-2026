@@ -1,5 +1,3 @@
-const placed = new Set();
-const scheduled = new Set();
 const grid = {};
 let historicalMap = {};
 
@@ -8,13 +6,14 @@ const file = 1;
 readFile(6, file, function (input)
 {
 
-    let iterations = 0;
     let banned = [];
     let sorted = [];
-    let map = {};
     let corners = [];
+
+    let map = {};
     let rings = {};
 
+    let iterations = 0;
 
     do
     {
@@ -63,12 +62,11 @@ readFile(6, file, function (input)
         banned.push(...outers);
 
         iterations++;
-    } while (sorted.length > 1 && iterations < 50);
+    } while (sorted.length > 1);
 
 
     const middleLight = sorted.last()[0];
     const firstCorner = corners[0][0];
-    scheduled.add(+firstCorner);
 
 
     // iterate through rings of lights
@@ -88,7 +86,7 @@ readFile(6, file, function (input)
                 rings[ringIndex - 1].members
             )[0];
 
-        placeLight(light, ringIndex, ringIndex, "xy");
+        grid[light] = { x: ringIndex, y: ringIndex };
 
         // ring of lights
         let addRing = [+light];
@@ -112,7 +110,6 @@ readFile(6, file, function (input)
             {
                 //otherwise, choose clockwise neighbor, starting from top left
                 const options = historicalMap[light].filter(l => subtractRing.includes(l));
-
                 const banList = [...rings[ringIndex - 1].members, light];
 
                 const commonNeighbor = getCommonNeighbors(
@@ -131,24 +128,16 @@ readFile(6, file, function (input)
 
             // calculate coordinates in clockwise spiral
             if (y === +ringIndex && x < ((ring.size - 1) + ringIndex))
-            {
                 x++;
-            }
             else if (x === ((ring.size - 1 + ringIndex)) && y < ((ring.size - 1) + ringIndex))
-            {
                 y++;
-            }
-            else if (x === +ringIndex && y > +ringIndex) 
-            {
+            else if (x === +ringIndex && y > +ringIndex)
                 y--;
-            }
             else if (y === ((ring.size - 1 + ringIndex)))
-            {
                 x--;
-            }
 
             //place
-            placeLight(nextLight, x, y, "xy");
+            grid[nextLight] = { x, y };
         }
 
     }
@@ -156,7 +145,6 @@ readFile(6, file, function (input)
     const gridArray = [];
 
     ///visualize grid and convert to 2d array
-
     const gridSize = Math.sqrt(Object.keys(grid).length);
     for (let i = 0; i < gridSize; i++)
     {
@@ -164,7 +152,6 @@ readFile(6, file, function (input)
         for (let j = 0; j < gridSize; j++)
         {
             const light = Object.entries(grid).find(([key, value]) => value.x === j && value.y === i)?.[0];
-
             const text = light ?? ".";
 
             // push to 2d array for later transformations
@@ -178,59 +165,6 @@ readFile(6, file, function (input)
         }
         console.log(str);
     }
-
-
-
-    const transformations = {
-        mirrors: (() =>
-        {
-            const horizontal = array =>
-                array.map(row => [...row].reverse());
-
-            const vertical = array =>
-                [...array].reverse().map(row => [...row]);
-
-            return {
-                mirrorHorizontal: horizontal,
-                mirrorVertical: vertical,
-                mirrorHorizontalVertical: array => horizontal(vertical(array)),
-                mirrorNone: array => array,
-            };
-        })(),
-
-        rotations: (() =>
-        {
-            const rotate90 = array =>
-            {
-                if (!Array.isArray(array))
-                {
-                    throw new TypeError("rotate90 expects an array of rows");
-                }
-
-                const rowCount = array.length;
-                const colCount = Math.max(
-                    0,
-                    ...array.map(row => Array.isArray(row) ? row.length : 0)
-                );
-
-                return Array.from({ length: colCount }, (_, col) =>
-                    Array.from({ length: rowCount }, (_, row) =>
-                        Array.isArray(array[row])
-                            ? array[row][col]
-                            : undefined
-                    ).reverse()
-                );
-            };
-
-
-            return {
-                rotate90,
-                rotate180: array => rotate90(rotate90(array)),
-                rotate270: array => rotate90(rotate90(rotate90(array))),
-                rotate0: array => array,
-            };
-        })(),
-    };
 
 
     const givens = {
@@ -250,12 +184,18 @@ readFile(6, file, function (input)
     }[file];
 
 
+    const transformations = {
+        mirrors: ["none", "horizontal", "vertical", "horizontalVertical"],
+        rotations: [1, 2, 3]
+    };
 
-    for (const [mirrorName, mirrorFunction] of Object.entries(transformations.mirrors))
+    for (const mirrorName of transformations.mirrors)
     {
+        const mirrorFunction = array => array.mirror(mirrorName);
 
-        for (const [rotationName, rotationFunction] of Object.entries(transformations.rotations))
+        for (const rotationName of transformations.rotations)
         {
+            const rotationFunction = array => array.rotate(rotationName);
 
             let newGridArray = mirrorFunction(gridArray.map(row => [...row]));
             newGridArray = rotationFunction(newGridArray);
@@ -288,17 +228,6 @@ readFile(6, file, function (input)
 
 
 ///HELPERS 
-function placeLight(light, x, y, from)
-{
-    if (placed.has(+light))
-    {
-        return;
-    }
-
-    placed.add(+light);
-    grid[light] = { x, y };
-
-}
 
 function getLight(x, y)
 {
